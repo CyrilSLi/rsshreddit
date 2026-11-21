@@ -34,7 +34,8 @@ class MediaEntryExtension(BaseEntryExtension):
 MEDIA_NS = "http://search.yahoo.com/mrss/"
 header_template = "<table> <tr><td>"
 media_template = ' <a href="{link}"> <img src="{media_thumbnail}" alt="{title}" title="{title}" /> </a> </td><td>'
-footer_template = '&#32; submitted by &#32; <a href="{author_url}"> {author_name} </a> <br/> <span><a href="{media_link}">[link]</a></span> &#32; <span><a href="{link}">[comments]</a></span> </td></tr></table>'
+deleted_footer_template = '&#32; submitted by &#32; [deleted] <br/> <span><a href="{media_link}">[link]</a></span> &#32; <span><a href="{link}">[comments]</a></span> </td></tr></table>'
+footer_template = deleted_footer_template.replace("[deleted]", '<a href="{author_url}"> {author_name} </a>')
 
 app = Flask(__name__)
 
@@ -57,7 +58,6 @@ def generate_rss(subreddit):
     fg.register_extension("media", extension_class_feed=MediaExtension, extension_class_entry=MediaEntryExtension)
 
     fg.category(term=subreddit, label=f"r/{subreddit}")
-    # fg.updated(datetime.now(timezone.utc))
     fg.icon("https://www.redditstatic.com/icon.png/")
     fg.id(f"r/{subreddit}/.rss")
     fg.link(rel="self", href=f"https://www.reddit.com/r/{subreddit}/.rss")
@@ -67,9 +67,13 @@ def generate_rss(subreddit):
     fg.title(f"r/{subreddit.lower()}")
 
     for article in doc.getElementsByTagName("article"):
+        user_profile = article.querySelector('faceplate-tracker[source="post_credit_bar"][noun="user_profile"]')
+        author_name = user_profile.textContent.strip()
+        is_deleted = author_name == "[deleted]"
+
         content = {
-            "author_name": "/" +article.querySelector('span[data-testid="nameplate"]').textContent.strip(),
-            "author_url": article.querySelector('span[data-testid="nameplate"]').closest("a").getAttribute("href"),
+            "author_name": author_name if is_deleted else ("/" + author_name),
+            "author_url": None if is_deleted else user_profile.querySelector("a").getAttribute("href"),
             "content": header_template,
             "id": article.getAttribute("data-post-id"),
             "link": article.querySelector('a[slot="full-post-link"]').getAttribute("href"),
@@ -93,7 +97,7 @@ def generate_rss(subreddit):
         else:
             content["media_link"] = content["link"] # for footer_template formatting when no media is present
 
-        content["content"] += footer_template.format(**content)
+        content["content"] += (footer_template, deleted_footer_template)[is_deleted].format(**content)
 
         fe = fg.add_entry()
         fe.author(name=content["author_name"], uri=content["author_url"])
