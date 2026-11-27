@@ -48,6 +48,8 @@ def generate_rss(subreddit):
         sb.goto("https://www.reddit.com")
         sb.refresh()
         sb.wait_for_element("body")
+        sb.refresh()
+        sb.wait_for_element("body")
 
         sb.goto(target)
         sb.wait_for_element("body")
