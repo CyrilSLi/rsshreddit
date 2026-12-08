@@ -79,7 +79,7 @@ def generate_rss(subreddit):
             "content": header_template,
             "id": article.getAttribute("data-post-id"),
             "link": article.querySelector('a[slot="full-post-link"]').getAttribute("href"),
-            "title": article.querySelector('a[slot="title"]').textContent.strip(),
+            "title": (article.querySelector('a[slot="title"]') or article.querySelector('div.crosspost-title')).textContent.strip(),
             "updated": article.querySelector("faceplate-timeago").getAttribute("ts"),
         }
 
